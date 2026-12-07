@@ -410,11 +410,18 @@ class Repository(object):
     """Registry of one repository: path to plugins.xml and the plugin
     records."""
 
-    def __init__(self, path=None, base_url=""):
+    def __init__(self, path=None, base_url="", repository_tag=""):
         self.path = path
         self.base_url = base_url     # http(s)://…/, empty - file:/// urls
+        self.repository_tag = repository_tag
         self.entries = []
         self.dirty = False
+
+    def set_repository_tag(self, tag):
+        tag = tag.strip()
+        if tag != self.repository_tag:
+            self.repository_tag = tag
+            self.dirty = True
 
     # addresses
     @property
@@ -550,17 +557,30 @@ class Repository(object):
 
     # writing
     def dumps(self):
+        attrs = {"generator": GENERATOR, "base_url": self.base_url,
+                 "repository_tag": self.repository_tag}
+        root_attrs = "".join(' %s="%s"' % (key, _esc(value))
+                             for key, value in attrs.items() if value)
         lines = ['<?xml version="1.0" encoding="UTF-8"?>',
-                 '<plugins generator="%s"%s>' % (
-                     GENERATOR, ' base_url="%s"' % _esc(self.base_url)
-                     if self.base_url else "")]
+                 '<plugins%s>' % root_attrs]
         for e in sorted(self.entries, key=lambda x: x.name.lower()):
             lines.append('  <pyqgis_plugin name="%s" version="%s">'
                          % (_esc(e.name), _esc(e.version)))
-            known = [k for k in ELEMENT_ORDER if k in e.elements]
-            extra = sorted(k for k in e.elements if k not in ELEMENT_ORDER)
+            elements = e.elements.copy()
+            original_tags = elements.get("tags", "")
+            tags_attrs = ""
+            if self.repository_tag and not any(
+                    tag.strip().casefold() == self.repository_tag.casefold()
+                    for tag in original_tags.split(",")):
+                elements["tags"] = ", ".join(filter(
+                    None, (original_tags, self.repository_tag)))
+                # QGIS reads the text. Repoliner restores the archive tags.
+                tags_attrs = ' repoliner_original="%s"' % _esc(original_tags)
+            known = [k for k in ELEMENT_ORDER if k in elements]
+            extra = sorted(k for k in elements if k not in ELEMENT_ORDER)
             for k in known + extra:
-                lines.append("    <%s>%s</%s>" % (k, _esc(e.elements[k]), k))
+                lines.append("    <%s%s>%s</%s>" % (
+                    k, tags_attrs if k == "tags" else "", _esc(elements[k]), k))
             lines.append("  </pyqgis_plugin>")
         lines.append("</plugins>")
         return "\n".join(lines) + "\n"
@@ -678,13 +698,20 @@ def loads(text, own_only=True):
         base = check_base_url(root.get("base_url", ""))
     except RepoError as e:
         raise RepoError("The registry file is broken: %s", e)
-    repo = Repository(base_url=base)
+    repo = Repository(base_url=base,
+                      repository_tag=root.get("repository_tag", "").strip())
     for node in root:
         if node.tag != "pyqgis_plugin":
             continue
         elements = {}
         for ch in node:
-            elements[ch.tag] = ch.text.strip()
+            original = ch.get("repoliner_original") if (
+                ch.tag == "tags" and repo.repository_tag
+                and root.get("generator") == GENERATOR) else None
+            if original is None:
+                elements[ch.tag] = ch.text.strip()
+            elif original:
+                elements[ch.tag] = original
         name = node.get("name", "")
         version = node.get("version", "") or elements.get("version", "")
         e = PluginEntry(name, version, elements)

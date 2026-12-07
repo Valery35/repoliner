@@ -75,6 +75,10 @@ third-party libraries. The version and the changelog are in
   `<plugins generator="Repoliner">`. A foreign file, including the
   official catalog, is not read. The core has `own_only=False`, from the
   window it is not called.
+- **The optional repository tag** (0.1.9) is edited above the tree for
+  the selected registry. It is stored as the `repository_tag` root
+  attribute and included in each plugin's tags on save for QGIS search.
+  Repoliner preserves the archive tags when the common tag changes.
 
 ## How QGIS reads a registry (verified against the 3.40 and master sources)
 

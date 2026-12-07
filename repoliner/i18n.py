@@ -111,6 +111,8 @@ TRANSLATIONS = {
     'Перечитать архивы': 'Reread archives',
     'Взять версии и описания из архивов заново': 'Take versions and descriptions from the archives again',
     'Сохранить': 'Save',
+    'Тег реестра': 'Repository tag',
+    'Один тег для всех модулей выбранного реестра. Добавляется при сохранении. Запятая разделяет теги.': 'One tag for all plugins in the selected repository. Applied on save. A comma separates tags.',
     'Копировать адрес': 'Copy address',
     'Адрес для Модули - Управление - Настройки - Добавить': 'Address for Plugins - Manage - Settings - Add',
     'Закрыть': 'Close',

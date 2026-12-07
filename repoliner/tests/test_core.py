@@ -125,6 +125,33 @@ def test_url_roundtrip_windows_and_unc():
     assert p == "//server/share/x.zip", p
 
 
+def test_repository_tag_can_be_replaced_after_reopening():
+    repo = pr.Repository()
+    repo.put(pr.PluginEntry("Alpha", "1.0", {
+        "file_name": "alpha.zip", "tags": "terrain, COMMON"}))
+    repo.put(pr.PluginEntry("Beta", "1.0", {"file_name": "beta.zip"}))
+    repo.set_repository_tag(" common ")
+    xml = repo.dumps()
+    assert ">terrain, COMMON</tags>" in xml
+    assert ">common</tags>" in xml
+
+    reopened = pr.loads(xml)
+    assert reopened.repository_tag == "common"
+    assert not reopened.dirty
+    assert reopened.dumps() == xml
+    reopened.set_repository_tag('maps & "data"')
+    xml = reopened.dumps()
+    assert '>terrain, COMMON, maps &amp; &quot;data&quot;</tags>' in xml
+    assert '>maps &amp; &quot;data&quot;</tags>' in xml
+    reopened = pr.loads(xml)
+    assert reopened.repository_tag == 'maps & "data"'
+    reopened.set_repository_tag("")
+    xml = reopened.dumps()
+    assert "repository_tag" not in xml
+    assert xml.count("</tags>") == 1
+    assert "<tags>terrain, COMMON</tags>" in xml
+
+
 def test_saved_registry_reads_back():
     with _Tmp() as d:
         a, b = _two(d)

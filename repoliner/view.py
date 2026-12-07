@@ -26,8 +26,10 @@ try:
     from qgis.PyQt.QtWidgets import (
         QDialog, QVBoxLayout, QHBoxLayout, QTreeWidget, QTreeWidgetItem,
         QPushButton, QLabel, QFileDialog, QMessageBox, QApplication,
-        QHeaderView, QInputDialog,
+        QHeaderView, QInputDialog, QLineEdit,
     )
+    from qgis.PyQt.QtCore import QRegularExpression
+    from qgis.PyQt.QtGui import QRegularExpressionValidator
     from qgis.core import QgsSettings, Qgis, QgsMessageLog
     from . import qt_compat as qtc
     _QGIS = True
@@ -209,7 +211,17 @@ class RepoDialog(QDialog):
                      tr("Добавить в список реестр, созданный этим окном"))
         self._button(row1, tr("Убрать из списка"), self.forget_repo,
                      tr("Файл реестра на диске остаётся"))
-        row1.addStretch(1)
+        tag_label = QLabel(tr("Тег реестра"))
+        row1.addWidget(tag_label)
+        self.tag_edit = QLineEdit()
+        tag_label.setBuddy(self.tag_edit)
+        self.tag_edit.setValidator(QRegularExpressionValidator(
+            QRegularExpression("[^,]*"), self.tag_edit))
+        self.tag_edit.setToolTip(tr(
+            "Один тег для всех модулей выбранного реестра. "
+            "Добавляется при сохранении. Запятая разделяет теги."))
+        self.tag_edit.textEdited.connect(self._edit_repository_tag)
+        row1.addWidget(self.tag_edit, 1)
         root.addLayout(row1)
 
         self.tree = QTreeWidget()
@@ -259,7 +271,7 @@ class RepoDialog(QDialog):
         self.repos = []
         for path in stored_paths():
             self.repos.append(self._read(path))
-        self._fill()
+        self._fill(select=0)
 
     @staticmethod
     def _read(path):
@@ -555,10 +567,26 @@ class RepoDialog(QDialog):
 
     def _update_buttons(self, *args):
         i = self._current_index()
-        ok = i >= 0 and self.repos[i][1] is not None
+        repo = self.repos[i][1] if i >= 0 else None
+        ok = repo is not None
         for b in (self.b_add, self.b_del, self.b_refresh, self.b_save,
                   self.b_copy, self.b_connect, self.b_base):
             b.setEnabled(ok)
+        self.tag_edit.setEnabled(ok)
+        tag = repo.repository_tag if ok else ""
+        if self.tag_edit.text() != tag:
+            self.tag_edit.setText(tag)
+
+    def _edit_repository_tag(self, text):
+        i = self._current_index()
+        repo = self._current_repo(i)
+        if repo is None:
+            return
+        was_dirty = repo.dirty
+        repo.set_repository_tag(text)
+        if repo.dirty and not was_dirty:
+            top = self.tree.topLevelItem(i)
+            top.setText(0, top.text(0) + " *")
 
     # ---- utility ----
 

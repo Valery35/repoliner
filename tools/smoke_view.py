@@ -16,7 +16,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from PyQt6 import QtCore, QtGui, QtWidgets  # noqa: E402
+from PyQt6 import QtCore, QtGui, QtTest, QtWidgets  # noqa: E402
 
 qgis = types.ModuleType("qgis")
 pyqt = types.ModuleType("qgis.PyQt")
@@ -90,6 +90,7 @@ QtWidgets.QMessageBox.question = staticmethod(
 dlg = view.RepoDialog(None)
 dlg.show()
 dlg.new_repo()
+QtTest.QTest.keyClicks(dlg.tag_edit, "test-repo")
 dlg.add_archives()
 top = dlg.tree.topLevelItem(0)
 assert top.childCount() == 2, top.childCount()
@@ -97,6 +98,9 @@ assert top.text(0).endswith("*")
 print("status:", dlg.status.text())
 print("row:", [top.child(0).text(c) for c in range(5)])
 dlg.save_repo()
+assert dlg.repos[0][1].repository_tag == "test-repo"
+with open(xml, encoding="utf-8") as registry:
+    assert registry.read().count(">test-repo</tags>") == 2
 dlg.copy_url()
 assert QtWidgets.QApplication.clipboard().text().startswith("file:///")
 assert view.stored_paths() == [xml]
@@ -108,6 +112,7 @@ assert dlg.tree.topLevelItem(0).childCount() == 1
 dlg.refresh_repo()
 dlg.close()                     # unsaved changes are dropped
 dlg2 = view.RepoDialog(None)
+assert dlg2.tag_edit.text() == "test-repo"
 assert dlg2.tree.topLevelItem(0).childCount() == 2
 dlg2.tree.setCurrentItem(dlg2.tree.topLevelItem(0))
 dlg2.forget_repo()
@@ -180,6 +185,10 @@ FD.getSaveFileName = staticmethod(lambda *a, **k: (x4, ""))
 FD.getOpenFileNames = staticmethod(lambda *a, **k: (arcs[:1], ""))
 dlg4 = view.RepoDialog(None)
 dlg4.new_repo()
+assert dlg4.tag_edit.text() == ""
+dlg4.tree.setCurrentItem(dlg4.tree.topLevelItem(0).child(0))
+assert dlg4.tag_edit.text() == "test-repo"
+dlg4.tree.setCurrentItem(dlg4.tree.topLevelItem(1))
 dlg4.add_archives()
 row = dlg4.tree.topLevelItem(dlg4.tree.topLevelItemCount() - 1).child(0)
 print("foreign:", row.text(4))
